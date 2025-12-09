@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>奈米孔 DNA 定序模擬器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap');
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+        }
+        canvas {
+            touch-action: none;
+        }
+        .signal-line {
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-blue-600 text-white p-4 shadow-md">
+        <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center">
+            <h1 class="text-2xl font-bold flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                </svg>
+                奈米孔 DNA 定序模擬
+            </h1>
+            <p class="text-sm opacity-90 mt-2 md:mt-0">基於離子電流阻斷原理</p>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow p-4 md:p-6 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <!-- Left Column: Controls & Visualization -->
+        <div class="space-y-4">
+            <!-- Controls -->
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex flex-wrap gap-3 items-center justify-between mb-4">
+                    <div class="flex gap-2">
+                        <button id="btn-start" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-2 shadow-sm">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+                            </svg>
+                            開始定序
+                        </button>
+                        <button id="btn-reset" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded-lg font-medium transition-colors shadow-sm">
+                            重置 / 新序列
+                        </button>
+                    </div>
+                    
+                    <div class="flex items-center gap-3">
+                         <button id="btn-sound" class="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-colors border border-slate-200">
+                            <svg id="icon-sound-off" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217zM12.293 7.293a1 1 0 011.414 0L15 8.586l1.293-1.293a1 1 0 111.414 1.414L16.414 10l1.293 1.293a1 1 0 01-1.414 1.414L15 11.414l-1.293 1.293a1 1 0 01-1.414-1.414L13.586 10l-1.293-1.293a1 1 0 010-1.414z" clip-rule="evenodd" />
+                            </svg>
+                            <svg id="icon-sound-on" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 hidden text-blue-600" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217zM14.657 2.929a1 1 0 011.414 0A9.972 9.972 0 0119 10a9.972 9.972 0 01-2.929 7.071 1 1 0 01-1.414-1.414A7.971 7.971 0 0017 10c0-2.21-.894-4.208-2.343-5.657a1 1 0 010-1.414zm-2.829 2.828a1 1 0 011.415 0A5.983 5.983 0 0115 10a5.984 5.984 0 01-1.757 4.243 1 1 0 01-1.415-1.415A3.984 3.984 0 0013 10a3.983 3.983 0 00-1.172-2.828 1 1 0 010-1.415z" clip-rule="evenodd" />
+                            </svg>
+                            <span class="text-xs font-medium" id="sound-text">開啟音效</span>
+                        </button>
+                        <div class="text-sm font-mono bg-slate-100 px-3 py-1 rounded text-slate-600 border border-slate-200">
+                            速度: <span id="speed-display">1x</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="text-sm text-slate-600 mb-2 leading-relaxed">
+                    <span class="font-bold text-blue-600">原理：</span> 
+                    施加電壓驅動 DNA 通過奈米孔。不同的鹼基（A, T, C, G）體積與形狀不同，會對離子流造成不同程度的「阻塞」，產生特徵電流訊號。
+                    <span class="text-xs bg-yellow-100 px-1 rounded text-yellow-800 ml-1">新功能</span> 
+                    開啟音效後，可聽見不同鹼基對應的頻率變化。
+                </div>
+            </div>
+
+            <!-- Nanopore View Canvas -->
+            <div class="bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden relative">
+                <div class="absolute top-3 left-3 bg-black/50 text-white text-xs px-2 py-1 rounded backdrop-blur-sm z-10">
+                    奈米孔截面視圖
+                </div>
+                <div class="absolute top-1/2 right-3 transform -translate-y-1/2 flex flex-col items-center gap-1 text-xs font-bold text-slate-400 z-10">
+                    <span>+</span>
+                    <div class="h-12 w-0.5 bg-slate-300"></div>
+                    <span>電場</span>
+                    <div class="h-12 w-0.5 bg-slate-300"></div>
+                    <span>-</span>
+                </div>
+                <canvas id="poreCanvas" class="w-full h-[400px] bg-sky-50 block cursor-crosshair"></canvas>
+            </div>
+        </div>
+
+        <!-- Right Column: Signal Graph & Legend -->
+        <div class="space-y-4 flex flex-col h-full">
+            <!-- Signal Graph Canvas -->
+            <div class="bg-slate-900 rounded-xl shadow-lg border border-slate-800 p-4 flex-grow flex flex-col relative overflow-hidden group">
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="text-white font-semibold text-sm flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+                        即時離子電流訊號 (pA)
+                    </h3>
+                </div>
+                <!-- Grid Background for realism -->
+                <div class="relative flex-grow w-full h-full bg-slate-900 rounded border border-slate-700/50">
+                    <canvas id="signalCanvas" class="w-full h-full block"></canvas>
+                    
+                    <!-- Axis Labels -->
+                    <div class="absolute left-1 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 flex flex-col gap-8 pointer-events-none">
+                        <span>High</span>
+                        <span>Low</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analysis & Legend -->
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                <h3 class="font-bold text-slate-800 mb-3 border-b pb-2 flex justify-between items-end">
+                    <span>訊號解碼分析</span>
+                    <span class="text-[10px] font-normal text-slate-400">Basecalling Algorithm</span>
+                </h3>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div class="flex flex-col items-center p-2 rounded bg-red-50 border border-red-100 transition-transform hover:scale-105 duration-200">
+                        <span class="text-2xl font-black text-red-500 mb-1">A</span>
+                        <span class="text-xs text-slate-500">腺嘌呤</span>
+                        <div class="w-full h-1 mt-2 bg-slate-200 rounded overflow-hidden">
+                            <div class="h-full bg-red-500" style="width: 85%"></div>
+                        </div>
+                        <span class="text-[10px] text-slate-400 mt-1">電流: 高 / 音高: 高</span>
+                    </div>
+                    <div class="flex flex-col items-center p-2 rounded bg-yellow-50 border border-yellow-100 transition-transform hover:scale-105 duration-200">
+                        <span class="text-2xl font-black text-yellow-500 mb-1">C</span>
+                        <span class="text-xs text-slate-500">胞嘧啶</span>
+                        <div class="w-full h-1 mt-2 bg-slate-200 rounded overflow-hidden">
+                            <div class="h-full bg-yellow-500" style="width: 40%"></div>
+                        </div>
+                        <span class="text-[10px] text-slate-400 mt-1">電流: 低 / 音高: 中低</span>
+                    </div>
+                    <div class="flex flex-col items-center p-2 rounded bg-green-50 border border-green-100 transition-transform hover:scale-105 duration-200">
+                        <span class="text-2xl font-black text-green-500 mb-1">G</span>
+                        <span class="text-xs text-slate-500">鳥嘌呤</span>
+                        <div class="w-full h-1 mt-2 bg-slate-200 rounded overflow-hidden">
+                            <div class="h-full bg-green-500" style="width: 25%"></div>
+                        </div>
+                        <span class="text-[10px] text-slate-400 mt-1">電流: 最低 / 音高: 低</span>
+                    </div>
+                    <div class="flex flex-col items-center p-2 rounded bg-blue-50 border border-blue-100 transition-transform hover:scale-105 duration-200">
+                        <span class="text-2xl font-black text-blue-500 mb-1">T</span>
+                        <span class="text-xs text-slate-500">胸腺嘧啶</span>
+                        <div class="w-full h-1 mt-2 bg-slate-200 rounded overflow-hidden">
+                            <div class="h-full bg-blue-500" style="width: 65%"></div>
+                        </div>
+                        <span class="text-[10px] text-slate-400 mt-1">電流: 中 / 音高: 中</span>
+                    </div>
+                </div>
+                <div class="mt-4 p-3 bg-slate-100 rounded text-xs text-slate-600 flex flex-col gap-1">
+                    <span class="text-[10px] uppercase text-slate-400 font-bold tracking-wider">SEQUENCE OUTPUT</span>
+                    <span id="sequence-display" class="font-mono text-base tracking-widest text-slate-800 break-all leading-relaxed">...</span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Configuration
+        const DNA_SEQUENCE_LENGTH = 50;
+        const BASE_TYPES = ['A', 'C', 'G', 'T'];
+        const COLORS = {
+            'A': '#ef4444', // Red
+            'C': '#eab308', // Yellow
+            'G': '#22c55e', // Green
+            'T': '#3b82f6'  // Blue
+        };
+        // Simulated current blockage levels (0.0 to 1.0, where 1.0 is open pore)
+        // G is largest (most blockage, lowest current), A is somewhat open, etc.
+        const CURRENT_LEVELS = {
+            'A': 0.85,
+            'T': 0.65,
+            'C': 0.40,
+            'G': 0.25
+        };
+        
+        // Sound Frequencies (Pentatonic-ish mapping for pleasant sound)
+        // High current (A) -> Higher pitch
+        const SOUND_FREQS = {
+            'A': 880.00, // A5
+            'T': 659.25, // E5
+            'C': 523.25, // C5
+            'G': 392.00  // G4
+        };
+
+        // State
+        let sequence = [];
+        let isRunning = false;
+        let progress = 0; // Position in sequence (float)
+        let lastProcessedIndex = -1; // To trigger events only on integer change
+        let speed = 0.05; // Bases per frame
+        let signalData = []; // Array of {value, timestamp}
+        let animationId;
+        
+        // Audio Context
+        let audioCtx = null;
+        let isSoundEnabled = false;
+        let noiseOsc = null;
+        let noiseGain = null;
+
+        // DOM Elements
+        const poreCanvas = document.getElementById('poreCanvas');
+        const signalCanvas = document.getElementById('signalCanvas');
+        const ctxPore = poreCanvas.getContext('2d');
+        const ctxSignal = signalCanvas.getContext('2d');
+        const btnStart = document.getElementById('btn-start');
+        const btnReset = document.getElementById('btn-reset');
+        const btnSound = document.getElementById('btn-sound');
+        const iconSoundOff = document.getElementById('icon-sound-off');
+        const iconSoundOn = document.getElementById('icon-sound-on');
+        const textSound = document.getElementById('sound-text');
+        const seqDisplay = document.getElementById('sequence-display');
+        
+        // --- AUDIO SYSTEM ---
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playBaseTone(base) {
+            if (!isSoundEnabled || !audioCtx) return;
+
+            const freq = SOUND_FREQS[base];
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            
+            // Envelope to make it sound like a "blip"
+            gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+            gainNode.gain.linearRampToValueAtTime(0.1, audioCtx.currentTime + 0.01);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.2);
+        }
+        
+        function toggleBackgroundNoise(enable) {
+            if (!audioCtx) return;
+            
+            if (enable && isSoundEnabled) {
+                if (!noiseOsc) {
+                    // Create a low hum
+                    noiseOsc = audioCtx.createOscillator();
+                    noiseGain = audioCtx.createGain();
+                    
+                    noiseOsc.type = 'triangle';
+                    noiseOsc.frequency.setValueAtTime(50, audioCtx.currentTime); // 50Hz Hum
+                    noiseGain.gain.setValueAtTime(0.02, audioCtx.currentTime); // Very quiet
+                    
+                    noiseOsc.connect(noiseGain);
+                    noiseGain.connect(audioCtx.destination);
+                    noiseOsc.start();
+                }
+            } else {
+                if (noiseOsc) {
+                    try {
+                        noiseOsc.stop();
+                        noiseOsc.disconnect();
+                    } catch(e){}
+                    noiseOsc = null;
+                    noiseGain = null;
+                }
+            }
+        }
+
+        function toggleSound() {
+            initAudio(); // Ensure context exists
+            isSoundEnabled = !isSoundEnabled;
+            
+            if (isSoundEnabled) {
+                iconSoundOff.classList.add('hidden');
+                iconSoundOn.classList.remove('hidden');
+                textSound.innerText = "關閉音效";
+                btnSound.classList.replace('text-slate-500', 'text-blue-600');
+                btnSound.classList.replace('bg-slate-100', 'bg-blue-50');
+                if (isRunning) toggleBackgroundNoise(true);
+            } else {
+                iconSoundOff.classList.remove('hidden');
+                iconSoundOn.classList.add('hidden');
+                textSound.innerText = "開啟音效";
+                btnSound.classList.replace('text-blue-600', 'text-slate-500');
+                btnSound.classList.replace('bg-blue-50', 'bg-slate-100');
+                toggleBackgroundNoise(false);
+            }
+        }
+
+        // --- CANVAS LOGIC ---
+        function resizeCanvases() {
+            poreCanvas.width = poreCanvas.offsetWidth;
+            poreCanvas.height = poreCanvas.offsetHeight;
+            signalCanvas.width = signalCanvas.offsetWidth;
+            signalCanvas.height = signalCanvas.offsetHeight;
+            drawStaticPore(); 
+        }
+        window.addEventListener('resize', resizeCanvases);
+
+        function generateSequence() {
+            sequence = [];
+            for(let i=0; i<DNA_SEQUENCE_LENGTH; i++) {
+                sequence.push(BASE_TYPES[Math.floor(Math.random() * BASE_TYPES.length)]);
+            }
+            seqDisplay.innerText = "";
+            signalData = []; 
+            for(let i=0; i<300; i++) {
+                signalData.push(1.0 + (Math.random() - 0.5) * 0.05);
+            }
+        }
+
+        function drawPoreScene() {
+            const w = poreCanvas.width;
+            const h = poreCanvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            
+            ctxPore.clearRect(0, 0, w, h);
+            
+            // 1. Draw Membrane (Lipid Bilayer)
+            ctxPore.fillStyle = '#cbd5e1'; 
+            ctxPore.fillRect(0, cy - 20, w, 40);
+            
+            ctxPore.strokeStyle = '#94a3b8';
+            ctxPore.lineWidth = 1;
+            ctxPore.beginPath();
+            ctxPore.moveTo(0, cy - 20); ctxPore.lineTo(w, cy - 20);
+            ctxPore.moveTo(0, cy + 20); ctxPore.lineTo(w, cy + 20);
+            ctxPore.stroke();
+
+            // 2. Draw Nanopore Protein
+            ctxPore.fillStyle = '#6366f1'; 
+            ctxPore.beginPath();
+            ctxPore.moveTo(cx - 40, cy - 30);
+            ctxPore.lineTo(cx - 15, cy + 30); 
+            ctxPore.lineTo(cx - 50, cy + 30); 
+            ctxPore.lineTo(cx - 60, cy - 30); 
+            ctxPore.fill();
+            
+            ctxPore.beginPath();
+            ctxPore.moveTo(cx + 40, cy - 30);
+            ctxPore.lineTo(cx + 15, cy + 30);
+            ctxPore.lineTo(cx + 50, cy + 30);
+            ctxPore.lineTo(cx + 60, cy - 30);
+            ctxPore.fill();
+            
+            const grad = ctxPore.createLinearGradient(0, cy-50, 0, cy+50);
+            grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+            grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.4)');
+            grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctxPore.fillStyle = grad;
+            ctxPore.fillRect(cx - 15, cy - 60, 30, 120);
+
+            // 3. Draw DNA Strand
+            const baseSpacing = 35; 
+            const sensePointY = cy + 10; 
+            
+            sequence.forEach((base, index) => {
+                const distFromCurrent = index - progress;
+                const yPos = sensePointY + (distFromCurrent * -baseSpacing); 
+                
+                if (yPos > -50 && yPos < h + 50) {
+                    if (index < sequence.length - 1) {
+                         const nextY = sensePointY - ((index + 1) - progress) * baseSpacing;
+                         ctxPore.beginPath();
+                         ctxPore.strokeStyle = '#334155';
+                         ctxPore.lineWidth = 4;
+                         ctxPore.moveTo(cx, yPos);
+                         ctxPore.lineTo(cx, nextY);
+                         ctxPore.stroke();
+                    }
+
+                    ctxPore.beginPath();
+                    ctxPore.arc(cx, yPos, 12, 0, Math.PI * 2);
+                    ctxPore.fillStyle = COLORS[base];
+                    ctxPore.fill();
+                    ctxPore.strokeStyle = 'white';
+                    ctxPore.lineWidth = 2;
+                    ctxPore.stroke();
+                    
+                    ctxPore.fillStyle = 'white';
+                    ctxPore.font = 'bold 12px Arial';
+                    ctxPore.textAlign = 'center';
+                    ctxPore.textBaseline = 'middle';
+                    ctxPore.fillText(base, cx, yPos);
+                    
+                    if (Math.abs(yPos - sensePointY) < 10) {
+                        ctxPore.strokeStyle = '#fbbf24'; 
+                        ctxPore.lineWidth = 3;
+                        ctxPore.stroke();
+                    }
+                }
+            });
+            
+            ctxPore.fillStyle = '#ef4444';
+            ctxPore.beginPath();
+            ctxPore.moveTo(cx - 30, sensePointY);
+            ctxPore.lineTo(cx - 20, sensePointY + 5);
+            ctxPore.lineTo(cx - 30, sensePointY + 10);
+            ctxPore.fill();
+        }
+
+        function updateSignal() {
+            const currentIndex = Math.floor(progress);
+            let targetLevel = 1.0; 
+            
+            // Check for new base entry to trigger sound
+            if (currentIndex >= 0 && currentIndex < sequence.length) {
+                const base = sequence[currentIndex];
+                targetLevel = CURRENT_LEVELS[base];
+                
+                // Trigger sound and UI update only on integer change (new base centered)
+                if (currentIndex !== lastProcessedIndex) {
+                    playBaseTone(base);
+                    lastProcessedIndex = currentIndex;
+                    
+                    // Update Text Display
+                    const readPart = sequence.slice(0, currentIndex + 1).join('');
+                    if(seqDisplay.innerText !== readPart) {
+                        seqDisplay.innerText = readPart;
+                        // Auto scroll to bottom/right if needed
+                    }
+                }
+
+            } else if (currentIndex >= sequence.length) {
+                targetLevel = 1.0; 
+                if(isRunning) stopSimulation();
+            }
+            
+            const noise = (Math.random() - 0.5) * 0.15;
+            const currentVal = targetLevel + noise;
+            
+            signalData.push(currentVal);
+            if (signalData.length > 300) signalData.shift(); 
+        }
+
+        function drawSignalGraph() {
+            const w = signalCanvas.width;
+            const h = signalCanvas.height;
+            
+            ctxSignal.clearRect(0, 0, w, h);
+            
+            ctxSignal.strokeStyle = '#334155';
+            ctxSignal.lineWidth = 1;
+            ctxSignal.beginPath();
+            [0.25, 0.40, 0.65, 0.85].forEach(level => {
+                const y = h - (level * h * 0.8 + h * 0.1); 
+                ctxSignal.moveTo(0, y);
+                ctxSignal.lineTo(w, y);
+            });
+            ctxSignal.stroke();
+            
+            ctxSignal.beginPath();
+            ctxSignal.strokeStyle = '#4ade80'; 
+            ctxSignal.lineWidth = 2;
+            
+            const stepX = w / signalData.length;
+            
+            signalData.forEach((val, i) => {
+                const x = i * stepX;
+                const y = h - (val * h * 0.8 + h * 0.1); 
+                if (i===0) ctxSignal.moveTo(x, y);
+                else ctxSignal.lineTo(x, y);
+            });
+            ctxSignal.stroke();
+            
+            ctxSignal.strokeStyle = '#fff';
+            ctxSignal.lineWidth = 1;
+            ctxSignal.setLineDash([5, 5]);
+            ctxSignal.beginPath();
+            ctxSignal.moveTo(w - 2, 0);
+            ctxSignal.lineTo(w - 2, h);
+            ctxSignal.stroke();
+            ctxSignal.setLineDash([]);
+        }
+
+        function loop() {
+            if (isRunning) {
+                progress += speed;
+                updateSignal();
+            }
+            
+            drawPoreScene();
+            drawSignalGraph();
+            
+            if (isRunning) {
+                animationId = requestAnimationFrame(loop);
+            }
+        }
+        
+        function drawStaticPore() {
+            drawPoreScene();
+            drawSignalGraph();
+        }
+
+        function startSimulation() {
+            if (isRunning) return;
+            initAudio(); // Initialize audio on user gesture
+            if (progress >= sequence.length) {
+                progress = 0;
+                lastProcessedIndex = -1;
+                signalData = new Array(300).fill(1.0);
+                seqDisplay.innerText = "";
+            }
+            isRunning = true;
+            toggleBackgroundNoise(true);
+            
+            btnStart.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+                </svg> 暫停
+            `;
+            btnStart.classList.replace('bg-green-600', 'bg-yellow-600');
+            btnStart.classList.replace('hover:bg-green-700', 'hover:bg-yellow-700');
+            loop();
+        }
+
+        function stopSimulation() {
+            isRunning = false;
+            toggleBackgroundNoise(false);
+            cancelAnimationFrame(animationId);
+            btnStart.innerHTML = `
+                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+                </svg> 繼續
+            `;
+            btnStart.classList.replace('bg-yellow-600', 'bg-green-600');
+            btnStart.classList.replace('hover:bg-yellow-700', 'hover:bg-green-700');
+        }
+
+        function resetSimulation() {
+            stopSimulation();
+            progress = -2; 
+            lastProcessedIndex = -1;
+            generateSequence();
+            drawStaticPore();
+            btnStart.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+                </svg> 開始定序
+            `;
+            btnStart.classList.replace('bg-yellow-600', 'bg-green-600');
+            btnStart.classList.replace('hover:bg-yellow-700', 'hover:bg-green-700');
+        }
+
+        // Event Listeners
+        btnStart.addEventListener('click', () => {
+            if(isRunning) stopSimulation();
+            else startSimulation();
+        });
+
+        btnReset.addEventListener('click', resetSimulation);
+        btnSound.addEventListener('click', toggleSound);
+
+        // Init
+        resizeCanvases();
+        resetSimulation();
+
+    </script>
+</body>
+</html>
